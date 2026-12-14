@@ -60,6 +60,19 @@ def get_all_items():
         result.append(dict(row))
     return result
 
+def get_item_by_id(item_id: int):
+    conn = get_connection()
+    row = conn.execute(
+        "SELECT * FROM media_items WHERE id = ?",
+        (item_id,)
+
+    ).fetchone()
+    conn.close()
+
+    if row is None:
+        return None
+    return dict(row)
+
 #只有直接运行db.py时才会运行下面这段测试代码
 if __name__ == "__main__":
     init_db()

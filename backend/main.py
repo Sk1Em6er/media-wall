@@ -1,57 +1,56 @@
-from fastapi import FastAPI
-from typing import Optional
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel, Field
+from backend.db import init_db, add_item, get_all_items, get_item_by_id
+
 
 #创建FastAPI实例
 app = FastAPI(title="Media Wall API")
 
-#假数据
-FAKE_ITEMS = [
-    {
-        "id": 1,
-        "title": "奥本海默",
-        "category": "movie",
-        "status": "done",
-        "rating": 5,
-        "review": "配乐和剪辑太震撼了"
-    },
-    {
-        "id": 2,
-        "title": "塞尔达传说：旷野之息",
-        "category": "game",
-        "status": "done",
-        "rating": 5,
-        "review": "真正的开放世界天花板"
-    },
-    {
-        "id": 3,
-        "title": "三体",
-        "category": "book",
-        "status": "doing",
-        "rating": 4,
-        "review": "宏大的宇宙观"
-    },
-]
+init_db()
+class ItemCreate(BaseModel):
+    title: str = Field(..., min_length = 1)
+    category: str = Field(..., min_length=1)
+    status: str = Field(default="todo")
+    rating: int = Field(default=0, ge=0, le=5)
+    cover_url: str = Field(default="")
+    review: str = Field(default="")
 
 #接口1 :根目录欢迎语（测试服务是否存活）
 @app.get("/")
 def root():
-    return {"message": "Media Wall 后端成功启动！"}
+    return {"message": "Media Wall 后端成功启动！已接入SQLite"}
 
 #接口2: 获取打卡列表
 @app.get("/api/items")
-def get_items(category: Optional[str] = None):
-    if category:
-        return [item for item in FAKE_ITEMS if item["category"] == category]
-    return FAKE_ITEMS
+def list_items():
+    return get_all_items()
+    
 #接口3: 按ID获取单条记录
 @app.get("/api/items/{item_id}")
-def get_item(item_id : int):
-    for item in FAKE_ITEMS:
-        if item["id"] == item_id:
-            return item
-    return {"error": "找不到这条记录"}
+def read_item(item_id : int):
+    item = get_item_by_id(item_id)
+    if item is None:
+        raise HTTPException(status_code=404, detail="我找不到这条记录")
+    return item
 
-#接口4: 返回当前总共有几条记录
+#接口4：新增一条打卡记录
+@app.post("/api/items",status_code = 201)
+def create_item(item: ItemCreate):
+    new_id = add_item(
+        title=item.title,
+        category=item.category,
+        status=item.status,
+        rating=item.rating,
+        cover_url=item.cover_url,
+        review=item.review,
+
+    )
+    return get_item_by_id(new_id)
+
+
+
+#接口5: 返回当前总共有几条记录
 @app.get("/api/stats")
 def get_stats():
-    return {"total": len(FAKE_ITEMS)}
+    items = get_all_items()
+    return {"total": len(items)}
