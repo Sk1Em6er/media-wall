@@ -48,10 +48,25 @@ def add_item(title: str, category: str, status: str, rating: int = 0,
     conn.close()
     return new_id
 
-def get_all_items():
+def get_all_items(category=None, status=None, keyword=None):
     #查出数据库1里的所有记录
     conn = get_connection()
-    rows = conn.execute("SELECT * FROM media_items ORDER BY id DESC").fetchall()
+    sql = "SELECT * FROM media_items WHERE 1=1"
+    params = []
+    if category:
+        sql += " AND category = ?"
+        params.append(category)
+    if status:
+        sql += " AND status = ?"
+        params.append(status)
+    if keyword:
+        sql += " AND title LIKE ?"
+        params.append(f"%{keyword}%")
+
+    sql += " ORDER BY id DESC"
+
+
+    rows = conn.execute(sql, params).fetchall()
     conn.close()
 
     #把每一行转成普通Python字典，方便之后给FastAPI返回JSON
@@ -72,6 +87,36 @@ def get_item_by_id(item_id: int):
     if row is None:
         return None
     return dict(row)
+
+def update_item(item_id: int, title: str, category: str,
+                 status: str, rating: int, cover_url: str, review: str):
+    conn = get_connection()
+    cursor = conn.execute(
+        """
+        UPDATE media_items
+        SET title = ?, category = ?,status = ?, rating = ?, cover_url = ?, review = ?
+        WHERE id = ?
+
+
+        """,
+        (title, category, status, rating, cover_url, review , item_id)
+    )
+    conn.commit()
+    updated = cursor.rowcount > 0
+    conn.close()
+    return updated
+
+def delete_item(item_id: int):
+    """按 id 删除记录，返回 True 表示删除成功，False 表示找不到该 id"""
+    conn = get_connection()
+    cursor = conn.execute(
+        "DELETE FROM media_items WHERE id = ?",
+        (item_id,)
+    )
+    conn.commit()
+    deleted = cursor.rowcount > 0
+    conn.close()
+    return deleted
 
 #只有直接运行db.py时才会运行下面这段测试代码
 if __name__ == "__main__":

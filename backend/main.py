@@ -1,6 +1,13 @@
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
-from backend.db import init_db, add_item, get_all_items, get_item_by_id
+from typing import Optional
+from backend.db import (
+    init_db, 
+    add_item, 
+    get_all_items, 
+    get_item_by_id,
+    update_item,
+    delete_item,)
 
 
 #创建FastAPI实例
@@ -22,8 +29,12 @@ def root():
 
 #接口2: 获取打卡列表
 @app.get("/api/items")
-def list_items():
-    return get_all_items()
+def list_items(
+    category: Optional[str] = None,
+    status: Optional[str] = None,
+    keyword: Optional[str] = None,
+):
+    return get_all_items(category=category, status=status, keyword=keyword)
     
 #接口3: 按ID获取单条记录
 @app.get("/api/items/{item_id}")
@@ -54,3 +65,27 @@ def create_item(item: ItemCreate):
 def get_stats():
     items = get_all_items()
     return {"total": len(items)}
+
+#接口6：通过id修改记录
+@app.put("/api/items/{item_id}")
+def edit_item(item_id: int, item: ItemCreate):
+    success = update_item(
+        item_id=item_id,
+        title=item.title,
+        category=item.category,
+        status=item.status,
+        rating=item.rating,
+        cover_url=item.cover_url,
+        review=item.review,
+    )
+    if not success:
+        raise HTTPException(status_code=404, detail="找不到要修改的记录")
+    return get_item_by_id(item_id)
+
+#接口7:删除指定ID的记录
+@app.delete("/api/items/{item_id}")
+def remove_item(item_id: int):
+    success = delete_item(item_id)
+    if not success:
+        raise HTTPException(status_code=404, detail="找不到要删除的记录")
+    return {"message": "删除成功", "id": item_id}
